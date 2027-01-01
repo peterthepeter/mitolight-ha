@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntries
 from homeassistant.core import HomeAssistant
 
 from custom_components import mitolight as ml
-from tests.test_ml4 import Panel
+from tests.test_ml4 import ControlPanel, Panel
 
 
 async def main():
@@ -50,7 +50,7 @@ async def main():
             )
             await h.async_block_till_done()
             print(result["type"], result["result"].state, h.states.async_entity_ids())
-            assert len(h.states.async_entity_ids()) == 9
+            assert len(h.states.async_entity_ids()) == 13
             visible = next(
                 k
                 for k in h.states.async_entity_ids()
@@ -74,6 +74,32 @@ async def main():
                 assert {
                     h.states.get(k).state for k in h.states.async_entity_ids("sensor")
                 } >= {"ok", "50", "0", "600", "10"}
+            control = ControlPanel()
+            with (
+                patch.object(
+                    ml.bluetooth, "async_last_service_info", return_value=info
+                ),
+                patch.object(ml, "establish_connection", return_value=control),
+            ):
+                switch = h.states.async_entity_ids("switch")[0]
+                timer = next(
+                    k for k in h.states.async_entity_ids("number") if "duration" in k
+                )
+                await h.services.async_call(
+                    "number",
+                    "set_value",
+                    {"entity_id": timer, "value": 7},
+                    blocking=True,
+                )
+                assert float(h.states.get(timer).state) == 7 and not control.running
+                await h.services.async_call(
+                    "switch", "turn_on", {"entity_id": switch}, blocking=True
+                )
+                assert h.states.get(switch).state == "on"
+                await h.services.async_call(
+                    "switch", "turn_off", {"entity_id": switch}, blocking=True
+                )
+                assert h.states.get(switch).state == "off"
             lost.call_args.args[1](info)
             assert h.states.get(visible).state == "off"
             seen.call_args.args[1](info, None)

@@ -179,3 +179,103 @@ class TestSession(unittest.IsolatedAsyncioTestCase):
                 lookup.return_value = None
                 await by_key["read"].async_press()
                 self.assertEqual(by_key["result"].native_value, "not_seen")
+
+
+class ControlPanel(Panel):
+    """Simulate ML4 with untagged channel replies and direct command readback."""
+
+    def __init__(self):
+        super().__init__()
+        self.running = False
+        self.duration = 360
+        self.channels = [75, 25]
+        self.ignore = False
+
+    async def write_gatt_char(self, uuid, data, response):
+        assert uuid == p.WRITE and response
+        assert data[-2] == sum(data[1:-2]) % 256
+        self.sent.append(data.hex())
+        command = data[2]
+        payload = data[5:-2]
+        if command == 0:
+            answer = b""
+        elif command == 16:
+            answer = bytes([self.running]) + self.duration.to_bytes(2, "big") * 2
+        elif command == 64:
+            answer = bytes([self.channels[payload[0]], 0, 0])
+        else:
+            if self.ignore:
+                return
+            if command == 32:
+                self.running = bool(payload[0])
+            elif command == 49:
+                self.duration = int.from_bytes(payload, "big")
+            elif command == 65:
+                self.channels[payload[0]] = payload[1]
+            else:
+                raise AssertionError(command)
+            return
+        body = bytes([1, command, 0, len(answer)]) + answer
+        self.cb(None, b"*" + body + bytes([sum(body) % 256, 10]))
+
+
+class TestControl(unittest.IsolatedAsyncioTestCase):
+    async def test_controls(self):
+        panel = ControlPanel()
+        for change, frame in [
+            (("duration", 10), "3aff31000202588c0a"),
+            (("red", 50), "3aff4100020032740a"),
+            (("nir", 50), "3aff4100020132750a"),
+            (("running", True), "3aff20000101210a"),
+            (("running", False), "3aff20000100200a"),
+        ]:
+            panel.sent.clear()
+            replies = p.Replies()
+            self.assertEqual(
+                await p.query(panel, replies, "000000", 0.1, change=change), "ok"
+            )
+            self.assertEqual(panel.sent.count(frame), 1)
+            self.assertEqual(panel.running, change == ("running", True))
+        self.assertEqual(panel.sent[1], frame)
+        self.assertEqual(panel.channels, [50, 50])
+        self.assertEqual(panel.duration, 600)
+
+    async def test_unconfirmed_start_is_not_retried(self):
+        panel = ControlPanel()
+        panel.ignore = True
+        replies = p.Replies()
+        self.assertEqual(
+            await p.query(panel, replies, "000000", 0.1, change=("running", True)),
+            "unconfirmed",
+        )
+        self.assertFalse(replies.values["running"])
+        self.assertEqual(panel.sent.count("3aff20000101210a"), 1)
+
+    async def test_guardrails(self):
+        panel = ControlPanel()
+        for invalid in [
+            ("duration", 0),
+            ("duration", 21),
+            ("nir", -1),
+            ("red", 101),
+            ("red", 1.5),
+            ("other", 0),
+        ]:
+            with self.assertRaises(ValueError):
+                p._control(*invalid)
+        panel.running = True
+        self.assertEqual(
+            await p.query(panel, p.Replies(), "000000", 0.1, change=("duration", 3)),
+            "busy_timer",
+        )
+        self.assertEqual(
+            await p.query(panel, p.Replies(), "000000", 0.1, change=("running", True)),
+            "ok",
+        )
+        panel.running = False
+        panel.channels = [0, 0]
+        self.assertEqual(
+            await p.query(panel, p.Replies(), "000000", 0.1, change=("running", True)),
+            "check_settings",
+        )
+        self.assertTrue(all(bytes.fromhex(f)[2] in (0, 16, 64) for f in panel.sent))

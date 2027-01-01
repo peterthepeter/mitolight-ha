@@ -4,14 +4,14 @@
     "step": {
       "user": {
         "title": "MITO LIGHT ML4",
-        "description": "Die Abfrage startet nur über die Taste „Werte auslesen“. Schließe vorher die MITO LIGHT App.",
+        "description": "Schließe die MITO LIGHT App und drücke nach der Einrichtung zuerst „Werte auslesen“.",
         "data": {
           "address": "Panel auswählen"
         }
       },
       "confirm": {
         "title": "MITO LIGHT ML4",
-        "description": "ML4 ({address}) — Die Abfrage startet nur über die Taste „Werte auslesen“. Schließe vorher die MITO LIGHT App.",
+        "description": "ML4 ({address}) — Schließe die MITO LIGHT App und drücke nach der Einrichtung zuerst „Werte auslesen“.",
         "data": {
           "password": "Sechsstelliger ML4-Anmeldecode"
         }
@@ -41,7 +41,11 @@
           "not_seen": "Panel nicht sichtbar",
           "connection_error": "Verbindungsfehler",
           "timeout": "Zeitüberschreitung",
-          "error": "Fehler"
+          "error": "Fehler",
+          "incomplete": "Abfrage unvollständig, Befehl ausgelassen",
+          "unconfirmed": "Änderung nicht bestätigt",
+          "busy_timer": "Timer nur im Stillstand ändern",
+          "check_settings": "Timer und Helligkeit prüfen"
         }
       },
       "last_attempt": {
@@ -72,6 +76,33 @@
       "read": {
         "name": "Werte auslesen"
       }
+    },
+    "switch": {
+      "session": {
+        "name": "Sitzung"
+      }
+    },
+    "number": {
+      "duration": {
+        "name": "Dauer einstellen"
+      },
+      "red": {
+        "name": "Rotlicht einstellen"
+      },
+      "nir": {
+        "name": "Nahinfrarot einstellen"
+      }
+    }
+  },
+  "exceptions": {
+    "busy": {
+      "message": "Abfrage läuft. Bitte kurz warten."
+    },
+    "invalid_setting": {
+      "message": "Bitte einen ganzzahligen Wert im Reglerbereich wählen."
+    },
+    "control_failed": {
+      "message": "ML4 meldet keine bestätigte Änderung ({reason}). Prüfe das Panel direkt."
     }
   }
 }

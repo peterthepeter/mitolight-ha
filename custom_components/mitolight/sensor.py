@@ -38,6 +38,10 @@ class Snapshot(MitoEntity, SensorEntity):
                 "connection_error",
                 "timeout",
                 "error",
+                "incomplete",
+                "unconfirmed",
+                "busy_timer",
+                "check_settings",
             ]
 
     @property

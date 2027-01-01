@@ -1,4 +1,4 @@
-"""ML4 diagnostic messages. No session control or configuration commands."""
+"""ML4 requests, session controls and validated replies."""
 
 import asyncio
 import struct
@@ -81,18 +81,25 @@ class Replies:
         self.events[key].set()
 
 
-async def query(client, replies: Replies, code: str, timeout=4):
-    """Subscribe before sending. Disconnect is handled by the caller."""
-    await client.start_notify(NOTIFY, replies.receive)
-    handshake = ("auth", _request(0, code.encode("ascii")))
-    for key, request in (handshake, *QUERIES):
+def _control(key, value):
+    """Build only supported commands. Timer input is in whole minutes."""
+    if key == "running" and type(value) is bool:
+        return _request(0x20, bytes([int(value)]))
+    if type(value) is int:
+        if key == "duration" and 1 <= value <= 20:
+            return _request(0x31, struct.pack(">H", value * 60))
+        if key in ("red", "nir") and 0 <= value <= 100:
+            return _request(0x41, bytes([int(key == "nir"), value]))
+    raise ValueError("Invalid ML4 control")
+
+
+async def _snapshot(client, replies, timeout):
+    for key, request in QUERIES:
         replies.pending = key
         await client.write_gatt_char(WRITE, request, response=True)
         try:
             await asyncio.wait_for(replies.events[key].wait(), timeout)
         except TimeoutError:
-            if key == "auth":
-                return "auth_timeout"
             if key == "red":
                 # Never attribute a late untagged RED response to NIR.
                 break
@@ -103,3 +110,47 @@ async def query(client, replies: Replies, code: str, timeout=4):
     if replies.values:
         return "partial"
     return "invalid" if replies.errors else "no_data"
+
+
+async def query(client, replies: Replies, code: str, timeout=4, *, change=None):
+    """Subscribe before sending. Disconnect is handled by the caller."""
+    await client.start_notify(NOTIFY, replies.receive)
+    await client.write_gatt_char(
+        WRITE, _request(0, code.encode("ascii")), response=True
+    )
+    try:
+        await asyncio.wait_for(replies.events["auth"].wait(), timeout)
+    except TimeoutError:
+        return "auth_timeout"
+    if change is None:
+        return await _snapshot(client, replies, timeout)
+
+    key, value = change
+    request = _control(key, value)
+    expected = value * 60 if key == "duration" else value
+    # Stop always goes through immediately after authentication.
+    if change != ("running", False):
+        if await _snapshot(client, replies, timeout) != "ok":
+            return "incomplete"
+        state = replies.values
+        if state[key] == expected:
+            return "ok"
+        if key == "duration" and state["running"]:
+            return "busy_timer"
+        if key == "running" and not (
+            0 < state["remaining"] <= state["duration"] <= 1200
+            and (state["red"] or state["nir"])
+        ):
+            return "check_settings"
+
+    # Discard the previous snapshot before writing. Never repeat a control.
+    replies.values.clear()
+    await client.write_gatt_char(WRITE, request, response=True)
+    await asyncio.sleep(0.35)
+    replies.values.clear()
+    for event in replies.events.values():
+        event.clear()
+    result = await _snapshot(client, replies, timeout)
+    if replies.values.get(key) != expected:
+        return "unconfirmed"
+    return result

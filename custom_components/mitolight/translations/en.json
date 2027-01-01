@@ -4,14 +4,14 @@
     "step": {
       "user": {
         "title": "MITO LIGHT ML4",
-        "description": "Use the Read values button to query the panel. Close the MITO LIGHT app first.",
+        "description": "Close the MITO LIGHT app and press Read values after setup.",
         "data": {
           "address": "Select panel"
         }
       },
       "confirm": {
         "title": "MITO LIGHT ML4",
-        "description": "ML4 ({address}) — Use the Read values button to query the panel. Close the MITO LIGHT app first.",
+        "description": "ML4 ({address}) — Close the MITO LIGHT app and press Read values after setup.",
         "data": {
           "password": "Six-digit ML4 sign-in code"
         }
@@ -41,7 +41,11 @@
           "not_seen": "Panel not visible",
           "connection_error": "Connection error",
           "timeout": "Timeout",
-          "error": "Error"
+          "error": "Error",
+          "incomplete": "Incomplete read, command skipped",
+          "unconfirmed": "Change not confirmed",
+          "busy_timer": "Stop before setting timer",
+          "check_settings": "Check timer and brightness"
         }
       },
       "last_attempt": {
@@ -72,6 +76,33 @@
       "read": {
         "name": "Read values"
       }
+    },
+    "switch": {
+      "session": {
+        "name": "Session"
+      }
+    },
+    "number": {
+      "duration": {
+        "name": "Set duration"
+      },
+      "red": {
+        "name": "Set red light"
+      },
+      "nir": {
+        "name": "Set near infrared"
+      }
+    }
+  },
+  "exceptions": {
+    "busy": {
+      "message": "Request in progress. Please wait."
+    },
+    "invalid_setting": {
+      "message": "Choose a whole number in range."
+    },
+    "control_failed": {
+      "message": "ML4 change not confirmed ({reason}). Check the panel directly."
     }
   }
 }
