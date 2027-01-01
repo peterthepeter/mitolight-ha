@@ -1,0 +1,77 @@
+{
+  "flow_title": "{name}",
+  "config": {
+    "step": {
+      "user": {
+        "title": "MITO LIGHT ML4",
+        "description": "Die Abfrage startet nur über die Taste „Werte auslesen“. Schließe vorher die MITO LIGHT App.",
+        "data": {
+          "address": "Panel auswählen"
+        }
+      },
+      "confirm": {
+        "title": "MITO LIGHT ML4",
+        "description": "ML4 ({address}) — Die Abfrage startet nur über die Taste „Werte auslesen“. Schließe vorher die MITO LIGHT App.",
+        "data": {
+          "password": "Sechsstelliger ML4-Anmeldecode"
+        }
+      }
+    },
+    "abort": {
+      "no_devices_found": "Kein neues ML4 sichtbar. Bluetooth am Panel einschalten und die App schließen.",
+      "already_configured": "Panel bereits eingerichtet.",
+      "not_ml4": "Kein ML4 erkannt."
+    },
+    "error": {
+      "invalid_code": "Gib sechs Ziffern ein."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "result": {
+        "name": "Diagnoseergebnis",
+        "state": {
+          "idle": "Noch nicht abgefragt",
+          "reading": "Abfrage läuft",
+          "ok": "Vollständig",
+          "partial": "Unvollständig",
+          "auth_timeout": "Keine Anmeldeantwort",
+          "no_data": "Keine Messwerte",
+          "invalid": "Ungültige Antwort",
+          "not_seen": "Panel nicht sichtbar",
+          "connection_error": "Verbindungsfehler",
+          "timeout": "Zeitüberschreitung",
+          "error": "Fehler"
+        }
+      },
+      "last_attempt": {
+        "name": "Letzte Abfrage"
+      },
+      "duration": {
+        "name": "Eingestellte Dauer"
+      },
+      "remaining": {
+        "name": "Restzeit"
+      },
+      "red": {
+        "name": "Rotlicht"
+      },
+      "nir": {
+        "name": "Nahinfrarot"
+      }
+    },
+    "binary_sensor": {
+      "running": {
+        "name": "Sitzung aktiv bei Abfrage"
+      },
+      "visible": {
+        "name": "Bluetooth sichtbar"
+      }
+    },
+    "button": {
+      "read": {
+        "name": "Werte auslesen"
+      }
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "flow_title": "{name}",
+  "config": {
+    "step": {
+      "user": {
+        "title": "MITO LIGHT ML4",
+        "description": "Use the Read values button to query the panel. Close the MITO LIGHT app first.",
+        "data": {
+          "address": "Select panel"
+        }
+      },
+      "confirm": {
+        "title": "MITO LIGHT ML4",
+        "description": "ML4 ({address}) — Use the Read values button to query the panel. Close the MITO LIGHT app first.",
+        "data": {
+          "password": "Six-digit ML4 sign-in code"
+        }
+      }
+    },
+    "abort": {
+      "no_devices_found": "No new ML4 visible. Enable panel Bluetooth and close the app.",
+      "already_configured": "Panel already configured.",
+      "not_ml4": "ML4 not detected."
+    },
+    "error": {
+      "invalid_code": "Enter six digits."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "result": {
+        "name": "Diagnostic result",
+        "state": {
+          "idle": "Not queried",
+          "reading": "Reading",
+          "ok": "Complete",
+          "partial": "Incomplete",
+          "auth_timeout": "No sign-in response",
+          "no_data": "No data",
+          "invalid": "Invalid response",
+          "not_seen": "Panel not visible",
+          "connection_error": "Connection error",
+          "timeout": "Timeout",
+          "error": "Error"
+        }
+      },
+      "last_attempt": {
+        "name": "Last attempt"
+      },
+      "duration": {
+        "name": "Duration"
+      },
+      "remaining": {
+        "name": "Remaining time"
+      },
+      "red": {
+        "name": "Red light"
+      },
+      "nir": {
+        "name": "Near infrared"
+      }
+    },
+    "binary_sensor": {
+      "running": {
+        "name": "Running at last read"
+      },
+      "visible": {
+        "name": "Bluetooth visible"
+      }
+    },
+    "button": {
+      "read": {
+        "name": "Read values"
+      }
+    }
+  }
+}
