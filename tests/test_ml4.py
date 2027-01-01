@@ -154,7 +154,7 @@ class TestSession(unittest.IsolatedAsyncioTestCase):
             entities = []
             for platform in [sensor, button, binary_sensor]:
                 await platform.async_setup_entry(hass, entry, entities.extend)
-            self.assertEqual(len({e.unique_id for e in entities}), 9)
+            self.assertEqual(len({e.unique_id for e in entities}), 13)
             by_key = {e.key: e for e in entities}
             self.assertEqual(by_key["result"].native_value, "idle")
             panel = Panel()

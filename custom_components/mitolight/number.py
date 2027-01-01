@@ -8,7 +8,10 @@ from . import MitoEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([Setting(entry, key) for key in ("duration", "red", "nir")])
+    async_add_entities(
+        [Setting(entry, key) for key in ("duration", "red", "nir")]
+        + [TurnOffset(entry, "turn_offset")]
+    )
 
 
 class Setting(MitoEntity, NumberEntity):
@@ -41,3 +44,25 @@ class Setting(MitoEntity, NumberEntity):
                 translation_domain="mitolight", translation_key="invalid_setting"
             )
         await self.coordinator.read_once((self.key, int(value)))
+
+
+class TurnOffset(MitoEntity, NumberEntity):
+    """Stored locally, independent of the panel timer."""
+
+    _attr_native_min_value = 0.5
+    _attr_native_max_value = 19.5
+    _attr_native_step = 0.5
+    _attr_mode = NumberMode.SLIDER
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_icon = "mdi:timer-sand"
+
+    @property
+    def native_value(self):
+        return self.coordinator.offset / 60
+
+    async def async_set_native_value(self, value):
+        if not (0.5 <= value <= 19.5 and (value * 2) % 1 == 0):
+            raise ServiceValidationError(
+                translation_domain="mitolight", translation_key="invalid_offset"
+            )
+        self.coordinator.configure(turn_seconds=int(value * 60))

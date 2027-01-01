@@ -35,8 +35,12 @@ async def main():
                 ml.bluetooth, "async_discovered_service_info", return_value=[info]
             ),
             patch.object(ml.bluetooth, "async_address_present", return_value=True),
-            patch.object(ml.bluetooth, "async_track_unavailable") as lost,
-            patch.object(ml.bluetooth, "async_register_callback") as seen,
+            patch.object(
+                ml.bluetooth, "async_track_unavailable", return_value=lambda: None
+            ) as lost,
+            patch.object(
+                ml.bluetooth, "async_register_callback", return_value=lambda: None
+            ) as seen,
         ):
             result = await h.config_entries.flow.async_init(
                 "mitolight", context={"source": "user"}
@@ -50,13 +54,40 @@ async def main():
             )
             await h.async_block_till_done()
             print(result["type"], result["result"].state, h.states.async_entity_ids())
-            assert len(h.states.async_entity_ids()) == 13
+            assert len(h.states.async_entity_ids()) == 19
             visible = next(
                 k
                 for k in h.states.async_entity_ids()
                 if k.endswith("bluetooth_visible")
             )
             assert h.states.get(visible).state == "on"
+            mode = h.states.async_entity_ids("select")[0]
+            offset = next(
+                k for k in h.states.async_entity_ids("number") if "turn_after" in k
+            )
+            due = next(
+                k for k in h.states.async_entity_ids("binary_sensor") if "turn_due" in k
+            )
+            assert h.states.get(mode).state == "automatic"
+            assert float(h.states.get(offset).state) == 2
+            await h.services.async_call(
+                "select",
+                "select_option",
+                {"entity_id": mode, "option": "manual"},
+                blocking=True,
+            )
+            await h.services.async_call(
+                "number",
+                "set_value",
+                {"entity_id": offset, "value": 2.5},
+                blocking=True,
+            )
+            entry = result["result"]
+            assert (
+                entry.options["turn_seconds"] == 150
+                and entry.options["turn_mode"] == "manual"
+            )
+            assert h.states.get(mode).state == "manual"
             panel = Panel()
             with (
                 patch.object(
@@ -96,15 +127,29 @@ async def main():
                     "switch", "turn_on", {"entity_id": switch}, blocking=True
                 )
                 assert h.states.get(switch).state == "on"
+                clock = entry.runtime_data.clock
+                assert h.states.get(due).state == "off"
+                with patch.object(ml, "monotonic", return_value=clock.deadline - 270):
+                    entry.runtime_data._publish(entry.runtime_data.data)
+                    assert h.states.get(due).state == "on"
+                    assert entry.options.get("turn_end")
                 await h.services.async_call(
                     "switch", "turn_off", {"entity_id": switch}, blocking=True
                 )
                 assert h.states.get(switch).state == "off"
+                assert h.states.get(due).state == "off"
             lost.call_args.args[1](info)
             assert h.states.get(visible).state == "off"
+            assert (
+                entry.runtime_data.cancel_poll is None
+                and entry.runtime_data.cancel_tick is None
+            )
             seen.call_args.args[1](info, None)
             assert h.states.get(visible).state == "on"
+            coordinator = entry.runtime_data
+            assert coordinator.cancel_poll
             assert await h.config_entries.async_unload(result["result"].entry_id)
+            assert not coordinator.monitoring and coordinator.cancel_poll is None
 
 
 asyncio.run(main())

@@ -62,6 +62,15 @@
       },
       "nir": {
         "name": "Near infrared"
+      },
+      "progress": {
+        "name": "Progress"
+      },
+      "until_turn": {
+        "name": "Time until turn"
+      },
+      "end": {
+        "name": "Estimated end"
       }
     },
     "binary_sensor": {
@@ -70,6 +79,9 @@
       },
       "visible": {
         "name": "Bluetooth visible"
+      },
+      "turn_due": {
+        "name": "Turn due"
       }
     },
     "button": {
@@ -91,6 +103,19 @@
       },
       "nir": {
         "name": "Set near infrared"
+      },
+      "turn_offset": {
+        "name": "Turn after"
+      }
+    },
+    "select": {
+      "turn_mode": {
+        "name": "Turn reminder",
+        "state": {
+          "automatic": "Automatic",
+          "manual": "Manual",
+          "off": "Off"
+        }
       }
     }
   },
@@ -103,6 +128,9 @@
     },
     "control_failed": {
       "message": "ML4 change not confirmed ({reason}). Check the panel directly."
+    },
+    "invalid_offset": {
+      "message": "Choose 0.5 to 19.5 minutes in 0.5 minute increments."
     }
   }
 }

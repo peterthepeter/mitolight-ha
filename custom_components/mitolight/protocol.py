@@ -2,6 +2,7 @@
 
 import asyncio
 import struct
+from time import monotonic
 
 SERVICE = "0000fff0-0000-1000-8000-00805f9b34fb"
 NOTIFY = SERVICE.replace("fff0", "fff1")
@@ -28,6 +29,7 @@ class Replies:
         self.values = {}
         self.events = {key: asyncio.Event() for key in ("auth", "status", "red", "nir")}
         self.errors = 0
+        self.status_at = None
         self.pending = None
 
     def receive(self, sender, data):
@@ -58,6 +60,7 @@ class Replies:
             # The app treats receipt as acknowledgement. Only data proves success.
             key = "auth"
         elif command == 0x10 and len(data) == 5 and data[0] in (0, 1):
+            self.status_at = monotonic()
             running, duration, remaining = struct.unpack(">BHH", data)
             self.values.update(
                 running=bool(running), duration=duration, remaining=remaining

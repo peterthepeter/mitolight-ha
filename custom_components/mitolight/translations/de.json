@@ -62,6 +62,15 @@
       },
       "nir": {
         "name": "Nahinfrarot"
+      },
+      "progress": {
+        "name": "Fortschritt"
+      },
+      "until_turn": {
+        "name": "Zeit bis zum Umdrehen"
+      },
+      "end": {
+        "name": "Voraussichtliches Ende"
       }
     },
     "binary_sensor": {
@@ -70,6 +79,9 @@
       },
       "visible": {
         "name": "Bluetooth sichtbar"
+      },
+      "turn_due": {
+        "name": "Umdrehen fällig"
       }
     },
     "button": {
@@ -91,6 +103,19 @@
       },
       "nir": {
         "name": "Nahinfrarot einstellen"
+      },
+      "turn_offset": {
+        "name": "Umdrehen nach"
+      }
+    },
+    "select": {
+      "turn_mode": {
+        "name": "Umdreherinnerung",
+        "state": {
+          "automatic": "Automatisch",
+          "manual": "Manuell",
+          "off": "Aus"
+        }
       }
     }
   },
@@ -103,6 +128,9 @@
     },
     "control_failed": {
       "message": "ML4 meldet keine bestätigte Änderung ({reason}). Prüfe das Panel direkt."
+    },
+    "invalid_offset": {
+      "message": "Wähle 0,5 bis 19,5 Minuten in Schritten von 0,5 Minuten."
     }
   }
 }

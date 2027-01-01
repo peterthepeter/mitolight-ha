@@ -2,13 +2,14 @@
 
 import asyncio
 import logging
+from time import monotonic
 
 from bleak import BleakClient, BleakError
 from bleak_retry_connector import establish_connection
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_call_later
@@ -18,6 +19,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 from homeassistant.util import dt
 
+from .countdown import Countdown
 from .protocol import SERVICE, Replies, query
 
 DOMAIN = "mitolight"
@@ -27,6 +29,7 @@ PLATFORMS = (
     Platform.BUTTON,
     Platform.NUMBER,
     Platform.SWITCH,
+    Platform.SELECT,
 )
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,29 +44,134 @@ class Diagnostic(DataUpdateCoordinator[dict]):
         self.address = entry.unique_id
         self.data = {"result": "idle"}
         self.lock = asyncio.Lock()
+        self.clock = Countdown()
+        self.visible = False
+        self.monitoring = False
+        self.cancel_poll = None
+        self.cancel_tick = None
+        self.background_read = False
 
-        self.cancel_check = None
+    @property
+    def mode(self):
+        return self.config_entry.options.get("turn_mode", "automatic")
 
-    def cancel_timer(self):
-        if self.cancel_check:
-            self.cancel_check()
-            self.cancel_check = None
+    @property
+    def offset(self):
+        return self.config_entry.options.get("turn_seconds", 120)
 
-    async def _check_end(self, now):
-        self.cancel_check = None
-        await self.read_once()
+    def _save(self, **options):
+        self.hass.config_entries.async_update_entry(
+            self.config_entry, options={**self.config_entry.options, **options}
+        )
 
-    async def read_once(self, change=None):
+    def configure(self, **options):
+        self._save(**options)
+        self._publish(self.data)
+
+    def start(self):
+        self.monitoring = True
+        self.visible = bluetooth.async_address_present(
+            self.hass, self.address, connectable=True
+        )
+        self.config_entry.async_on_unload(
+            bluetooth.async_track_unavailable(
+                self.hass, self._lost, self.address, connectable=True
+            )
+        )
+        self.config_entry.async_on_unload(
+            bluetooth.async_register_callback(
+                self.hass,
+                self._seen,
+                {"address": self.address, "connectable": True},
+                bluetooth.BluetoothScanningMode.PASSIVE,
+            )
+        )
+        self.config_entry.async_on_unload(self.stop)
+        self._schedule(1)
+
+    def stop(self):
+        self.monitoring = False
+        self._cancel()
+
+    def _cancel(self):
+        if self.cancel_poll:
+            self.cancel_poll()
+            self.cancel_poll = None
+        if self.cancel_tick:
+            self.cancel_tick()
+            self.cancel_tick = None
+
+    @callback
+    def _seen(self, info, change):
+        if self.monitoring and not self.visible:
+            self.visible = True
+            self.async_update_listeners()
+            self._schedule(1)
+
+    @callback
+    def _lost(self, info):
+        self.visible = False
+        self._cancel()
+        self.clock = Countdown()
+        self._publish(
+            {"result": "not_seen", "last_attempt": self.data.get("last_attempt")}
+        )
+
+    def _schedule(self, delay):
+        if self.cancel_poll:
+            self.cancel_poll()
+            self.cancel_poll = None
+        if delay is not None and self.monitoring and self.visible:
+            self.cancel_poll = async_call_later(self.hass, delay, self._poll)
+
+    async def _poll(self, now):
+        self.cancel_poll = None
+        if self.monitoring and self.visible and not self.lock.locked():
+            await self.read_once(background=True)
+
+    @callback
+    def _tick(self, now):
+        self.cancel_tick = None
+        self._publish(self.data)
+
+    def _publish(self, sample):
+        if self.cancel_tick:
+            self.cancel_tick()
+            self.cancel_tick = None
+        now = monotonic()
+        fired = self.clock.fired
+        local = self.clock.render(now, self.mode, self.offset)
+        if not fired and self.clock.due:
+            self._save(turn_end=self.clock.end.timestamp())
+        self.async_set_updated_data({**sample, **local})
+        if (
+            self.monitoring
+            and self.clock.deadline is not None
+            and local["remaining"] > 0
+        ):
+            # Align to panel seconds even after a slow GATT round trip.
+            delay = self.clock.deadline - now - local["remaining"] + 1
+            self.cancel_tick = async_call_later(self.hass, max(0.01, delay), self._tick)
+
+    async def read_once(self, change=None, *, background=False):
         if self.lock.locked():
             if change is None:
                 return
-            if change != ("running", False):
+            if change != ("running", False) and not self.background_read:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN, translation_key="busy"
                 )
         async with self.lock:
-            self.cancel_timer()
-            self.async_set_updated_data({"result": "reading"})
+            self.background_read = background
+            self._schedule(None)
+            started = monotonic()
+            if change == ("running", False):
+                # Stop the local timer immediately while awaiting confirmation.
+                self._cancel()
+                self.clock = Countdown()
+                self._publish({**self.data, "result": "reading"})
+            elif not background:
+                self.async_set_updated_data({**self.data, "result": "reading"})
             replies = Replies()
             result = "error"
             try:
@@ -75,7 +183,22 @@ class Diagnostic(DataUpdateCoordinator[dict]):
                 _LOGGER.warning("ML4 Bluetooth error (%s)", type(exc).__name__)
                 result = "connection_error"
             finally:
-                self.async_set_updated_data(
+                self.background_read = False
+                now = monotonic()
+                if self.monitoring and not self.visible:
+                    replies.values.clear()
+                    result = "not_seen"
+                if replies.values.get("running") is False:
+                    # An idle ML4 can report the preset as its remaining time.
+                    replies.values["remaining"] = 0
+                self.clock.sync(
+                    replies.values,
+                    replies.status_at or now,
+                    now,
+                    dt.utcnow(),
+                    self.config_entry.options.get("turn_end"),
+                )
+                self._publish(
                     {
                         **replies.values,
                         "result": result,
@@ -83,14 +206,10 @@ class Diagnostic(DataUpdateCoordinator[dict]):
                         "invalid_frames": replies.errors,
                     }
                 )
-
-            if (
-                replies.values.get("running")
-                and 0 < replies.values.get("remaining", 0) <= 1200
-            ):
-                self.cancel_check = async_call_later(
-                    self.hass, replies.values["remaining"] + 1, self._check_end
-                )
+                delay = (15 if self.data.get("running") else 30) - (now - started)
+                if self.data.get("running") and self.clock.deadline:
+                    delay = min(delay, self.clock.deadline - now + 1)
+                self._schedule(max(1, delay))
             if change is not None and result not in ("ok", "partial"):
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
@@ -141,10 +260,11 @@ class MitoEntity(BaseCoordinatorEntity[Diagnostic]):
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.runtime_data = Diagnostic(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.runtime_data.start()
+    entry.runtime_data.async_update_listeners()
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async with entry.runtime_data.lock:
-        entry.runtime_data.cancel_timer()
         return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
