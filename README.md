@@ -1,4 +1,4 @@
-# MITO LIGHT ML4 · Steuerung 0.3.0
+# MITO LIGHT ML4 · Steuerung 0.3.1
 
 Inoffizielle, experimentelle Home-Assistant-Integration für ein Mitohacker 4.0 mit Bluetooth LE. Home Assistant aktualisiert die Werte selbstständig. Die Taste **Werte auslesen** fordert zusätzlich eine sofortige Messung an. Die Integration ersetzt keinen Abschalttimer.
 
@@ -76,3 +76,9 @@ python smoke.py
 ```
 
 Der zweite Test lädt die Integration lokal in Home Assistant Core mit simuliertem Bluetooth, prüft 19 Entitäten, den Erinnerungsmodus, Timer, Start und Stopp, Verlust und Rückkehr des Funksignals und entlädt die Integration. Beide Tests arbeiten ohne echtes Panel.
+
+## Markenbilder
+
+Ab 0.3.1 liefert die Integration das [App-Icon](https://apps.apple.com/de/app/mito-light/id6502370809) und den [MITO LIGHT-Schriftzug](https://cdn.myshoptet.com/usr/www.mitolight.cz/user/logos/mitolight_logo_1.svg) lokal in zwei Auflösungen aus. Für helle Hintergründe ist der weiße Schriftanteil dunkel gesetzt. Home Assistant bestimmt, wo das Symbol oder der Schriftzug erscheint.
+
+Die Marken und Grafiken gehören ihren jeweiligen Rechteinhabern. Dieses Community-Projekt ist unabhängig von MITO LIGHT.

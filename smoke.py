@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from homeassistant import bootstrap, loader
+from homeassistant.components.brands import BrandsIntegrationView
 from homeassistant.config_entries import ConfigEntries
 from homeassistant.core import HomeAssistant
 
@@ -21,7 +22,19 @@ async def main():
         h.config.skip_pip = True
         loader.async_setup(h)
         h.config_entries = ConfigEntries(h, {})
-        await loader.async_get_custom_components(h)
+        integrations = await loader.async_get_custom_components(h)
+        assert integrations["mitolight"].has_branding
+        view = BrandsIntegrationView(h)
+        brand = pathlib.Path("custom_components/mitolight/brand")
+        for scale in ("", "@2x"):
+            for name in ("icon", "dark_icon", "logo", "dark_logo"):
+                image = f"{name}{scale}.png"
+                response = await view._serve_from_custom_integration("mitolight", image)
+                # The same app icon is used for both themes via HA's fallback.
+                expected = brand / image.replace("dark_icon", "icon")
+                assert response is not None and response.content_type == "image/png"
+                assert response.body.startswith(b"\x89PNG\r\n\x1a\n")
+                assert response.body == expected.read_bytes(), image
         await bootstrap.async_load_base_functionality(h)
         h.config.components.add("bluetooth")
         info = SimpleNamespace(
